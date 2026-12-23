@@ -2,9 +2,17 @@
 <script>
 history.replaceState(null,'','/chat'+location.search);
 const id=+new URL(location).searchParams.get('id'), area=document.querySelector('textarea');
-document.querySelector('button').onclick=()=>{
+const toolbar=document.createElement('div');
+document.body.prepend(toolbar);
+toolbar.innerHTML=id===1?'<button data-testid=model-switcher>Instant</button><button role=menuitem>Auto</button>':id===2?'<button id=model-select-trigger>Fast</button><button role=menuitem>Auto</button>':id===3?'<button>快速</button><button role=menuitem>专家</button>':'<button aria-pressed=false>深度思考</button>';
+toolbar.lastElementChild.onclick=()=>{if(id===4)toolbar.firstElementChild.setAttribute('aria-pressed','true');else toolbar.firstElementChild.innerText=toolbar.lastElementChild.innerText};
+if(location.search.includes('resume')){
+ history.replaceState(null,'',[null,'/c/chatgpt123','/c/thread123','/chat/123456','/a/chat/s/thread123'][id]);
+ document.querySelector('section').innerHTML=id===1?'<div data-message-author-role=assistant>旧回复</div>':'<div class="'+['','','response-content-markdown','markdown-body','ds-markdown'][id]+'">旧回复，不能回读</div>';
+}
+document.querySelector('textarea + button').onclick=()=>{
  if(area.value!=='都上线了吗？')return;
- area.value='';
- document.querySelector('section').innerHTML=[null,null,'<div class="response-content-markdown">在的。</div><button aria-label="复制">复制</button>','<div data-testid="receive_message"><div class="markdown-body">豆包在线。</div><span>免费</span><div>追问一？</div><div>追问二？</div><div>追问三？</div></div>','<div class="ds-markdown">我在。</div>'][id];
+ area.value='';history.replaceState(null,'',[null,'/c/chatgpt123','/c/thread123','/chat/123456','/a/chat/s/thread123'][id]);
+ document.querySelector('section').innerHTML+=[null,'<div data-message-author-role="assistant">在的。</div><button aria-label="复制">复制</button>','<div class="response-content-markdown">在的。</div><button aria-label="复制">复制</button>','<div data-testid="receive_message"><div class="markdown-body">豆包在线。</div><span>免费</span><div>追问一？</div><div>追问二？</div><div>追问三？</div></div>','<div class="ds-markdown">我在。</div>'][id];
 }
 </script>
