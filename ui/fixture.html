@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf-8><textarea></textarea><button aria-label="发送">发送</button><section></section>
+<script>
+history.replaceState(null,'','/chat'+location.search);
+const id=+new URL(location).searchParams.get('id'), area=document.querySelector('textarea');
+document.querySelector('button').onclick=()=>{
+ if(area.value!=='都上线了吗？')return;
+ area.value='';
+ document.querySelector('section').innerHTML=[null,null,'<div class="response-content-markdown">在的。</div><button aria-label="复制">复制</button>','<div data-testid="receive_message"><div class="markdown-body">豆包在线。</div><span>免费</span><div>追问一？</div><div>追问二？</div><div>追问三？</div></div>','<div class="ds-markdown">我在。</div>'][id];
+}
+</script>
