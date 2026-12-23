@@ -13,13 +13,30 @@ dialog{width:min(430px,94vw);border:0;border-radius:10px;padding:24px;box-shadow
 <div id=site><label>官网聊天地址<input id=address type=text placeholder="https://…"></label><small>仅添加 HTTPS 网页入口。不会读取账号、调用 API 或自动发送消息。</small></div>
 <div id=pick><div class=row>选择 AI 成员 <small id=total></small><button id=allbtn class=end type=button onclick="allAI()">全选</button></div><div id=choices></div></div>
 <div id=warn role=alert></div><div class=row><button class=end type=button onclick="$('editor').close()">取消</button><button id=ok class=ok>创建</button></div></form></dialog><script>
+const demoMode=window.location?.protocol==='file:';
+const storeUI=demoMode?{getItem:()=>null,setItem:()=>{}}:localStorage;
+function offlineDemo(){
+ let receive;
+ const replies=['','用一个常见的麻烦开场：同一份需求，得在两个窗口反复粘贴。@DeepSeek 把它改成一句提问。','画面建议：左侧保留会话列表，右侧突出两条接力回复。','建议用一个真实问题开场，让观众知道下一步能做什么。','“让一个 AI 写方案、另一个找漏洞，你还在两个窗口之间来回复制吗？”'];
+ return {
+  addEventListener(event,fn){if(event==='message')receive=fn},
+  postMessage(job){
+   if(job.action!=='send'){
+    if(job.id)receive({data:{type:'status',id:job.id,state:'离线演示'}});
+    return note('演示模式不连接账号或网站')
+   }
+   setTimeout(()=>receive({data:{key:job.key,id:job.id,model:'离线演示',text:replies[job.id]}}),450)
+  }
+ }
+}
+
 const $=x=>document.getElementById(x),names=['全员工作群','ChatGPT','Grok','豆包','DeepSeek','产品调研','内容策划'],links=['','https://chatgpt.com/','https://grok.com/','https://www.doubao.com/chat/','https://chat.deepseek.com/'],colors=['#7355de','#108572','#272b3b','#455cc5','#2867ca','#b48547','#8a6da9'],letters=['群','G','𝕏','豆','D','油','量'],pages=['消息','任务','项目','记忆','成果','接入'],paths=['M3 4h18v13H9l-6 4z M7 9h10 M7 13h6','M5 3h14v18H5z M8 9l2 2 5-5 M8 16h8','M2 6h8l2 2h10v12H2z','M4 4h6l2 2 2-2h6v15h-6l-2 2-2-2H4z M12 6v14','M5 2h10l4 4v16H5z M9 11h6 M9 15h6','M9 14l6-6 M7 10l-3 3a5 5 0 007 7l3-3 M17 14l3-3a5 5 0 00-7-7l-3 3'];
 let page=0,room=0,drafts={},timer,mem=[],tasks=[],disabled=new Set();
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),avatar=i=>'<i style="background:'+(colors[i]||'#387c76')+'">'+(pics[i]?'<img alt="" src="'+pics[i]+'">':esc(i>6?names[i].slice(0,1):letters[i]))+'</i>',note=t=>{$('toast').textContent=t;clearTimeout(timer);timer=setTimeout(()=>$('toast').textContent='',2600)};
 let all=[1,2,3,4],groups=[0],pics={},teams={0:[1,2,3,4],5:[1,4],6:[1,2,3]},editing=null;const team=r=>teams[r]||((all.includes(who[r]))?[who[r]]:all),membersText=r=>team(r).map(i=>names[i]).join('、');let who=names.map((_,i)=>i),order=[0,1,2,3,4,5,6],key='council.live1';
 let examples=[];
-function persist(){try{localStorage.setItem(key,JSON.stringify({who,order,names,tasks,teams,all,groups,pics,links,mem,off:[...disabled]}));return true}catch{note('保存失败，请导出重要回复')}}
-try{let data=JSON.parse(localStorage.getItem(key));if(data){all=data.all;groups=data.groups;pics=data.pics;links.splice(0,links.length,...data.links);teams=data.teams;who=data.who;order=data.order;names.splice(0,names.length,...data.names);tasks=data.tasks;mem=data.mem||[];disabled=new Set(data.off);for(let t of tasks)for(let a of t.answers)if(!a.text&&!a.error)a.error="上次退出时尚未收完，请检查官网"}}catch{}
+function persist(){try{storeUI.setItem(key,JSON.stringify({who,order,names,tasks,teams,all,groups,pics,links,mem,off:[...disabled]}));return true}catch{note('保存失败，请导出重要回复')}}
+try{let data=JSON.parse(storeUI.getItem(key));if(data){all=data.all;groups=data.groups;pics=data.pics;links.splice(0,links.length,...data.links);teams=data.teams;who=data.who;order=data.order;names.splice(0,names.length,...data.names);tasks=data.tasks;mem=data.mem||[];disabled=new Set(data.off);for(let t of tasks)for(let a of t.answers)if(!a.text&&!a.error)a.error="上次退出时尚未收完，请检查官网"}}catch{}
 let kind='项目',picture='',serial=0;
 function project(r=null){edit(groups.includes(r)?'群聊':'项目',r)}
 function newChat(){edit('独立会话')}
@@ -69,9 +86,9 @@ if(fresh)order.unshift(r);$('q').value='';go(0,r);$('list').scrollTop=0}
 persist();return ''}
 $('form').onsubmit=e=>{e.preventDefault();let error=commit7(kind,editing,$('topic').value,selected(),$('address').value,picture);if(error)$('warn').textContent=error;else $('editor').close()};
 function icon(r){let m=team(r);if(pics[r])return avatar(r);return m.length===1?avatar(m[0]):'<i class="groupicon smallgroup">'+m.slice(0,4).map(avatar).join('')+'</i>'}
-const profiles=JSON.parse(localStorage.getItem('council.profiles1')||'{}'),session={},unread=JSON.parse(localStorage.getItem('council.unread')||'{}');
+const profiles=JSON.parse(storeUI.getItem('council.profiles1')||'{}'),session={},unread=JSON.parse(storeUI.getItem('council.unread')||'{}');
 const profile=id=>profiles[id]??={};
-function keep(){try{localStorage.setItem('council.profiles1',JSON.stringify(profiles));localStorage.setItem('council.unread',JSON.stringify(unread))}catch{note('状态保存失败')}}
+function keep(){try{storeUI.setItem('council.profiles1',JSON.stringify(profiles));storeUI.setItem('council.unread',JSON.stringify(unread))}catch{note('状态保存失败')}}
 function labelModel(i){let m=profile(i);return m.want&&m.want!==m.model?'已选 '+m.want:m.model?(session[i]?'':'上次 ')+m.model:'待检测'}
 function statusOf(i){let m=profile(i);if(session[i])return m.state;if(m.state)return '上次 · '+m.state;let a=tasks.flatMap(t=>t.answers).findLast(v=>v.id===i);return a?.error?'上次未完成':a?.text?'曾收到回复':'未检测'}
 function center(){
@@ -115,8 +132,9 @@ function sidebar(){
  }
  $('list').innerHTML=h||'<label>没有匹配的会话</label>'
 }
-function stash(){try{drafts[room]=$('promptBox').value;localStorage.setItem('council.drafts',JSON.stringify(drafts))}catch{}}
+function stash(){try{drafts[room]=$('promptBox').value;storeUI.setItem('council.drafts',JSON.stringify(drafts))}catch{}}
 function hint(){
+ if(demoMode){sendHint.textContent='离线演示 · 预设回复 · 刷新即重置';return}
  let text=$('promptBox').value,ids=team(room),target=teams[room]?mentionsIn(text).filter(i=>ids.includes(i)):[];if(!target.length)target=ids;
  $('sendHint').textContent='发送给 '+target.map(i=>names[i]).join('、')+' · 记忆 '+mem.filter((_,i)=>!disabled.has(i)).length+' 条 · '+(shared(room)?'共享近 3 轮 · @ 自动接话':'近 3 轮')+(target.includes(1)?' · 使用 ChatGPT 套餐':'')
 }
@@ -124,7 +142,7 @@ function hint(){
 
 
 function navigate(p){go(p);if(!p)document.body.classList.remove('chat')}
-function go(p,r=room){showPlus(false);document.body.classList.add('chat');$('drawer').hidden=true;stash();room=r;page=p;if(!p){unread[r]=0;keep();try{localStorage.setItem('council.current',String(r))}catch{}}$('side').classList.remove('show');$('promptBox').value=drafts[r]||'';draw();$('view').scrollTop=page||!tasks.some(t=>!t.sample&&t.r===r)?0:$('view').scrollHeight}
+function go(p,r=room){showPlus(false);document.body.classList.add('chat');$('drawer').hidden=true;stash();room=r;page=p;if(!p){unread[r]=0;keep();try{storeUI.setItem('council.current',String(r))}catch{}}$('side').classList.remove('show');$('promptBox').value=drafts[r]||'';draw();$('view').scrollTop=page||!tasks.some(t=>!t.sample&&t.r===r)?0:$('view').scrollHeight}
 function banner(){if(teams[room])return '';return '<div class=stamp>'+(all.includes(who[room])?'<a href="'+links[who[room]]+'" target=_blank rel=noopener>打开 '+esc(names[who[room]])+' 官网 ↗</a>':'群聊　·　点击头像私聊')+'</div>'}
 function draw(){
  sidebar();$('at').innerHTML='<option value="">@ 成员</option>'+team(room).map(i=>'<option>'+esc(names[i])+'</option>').join('');$('n').innerHTML='<strong>council</strong>'+pages.map((a,i)=>'<button title="'+a+'" aria-label="'+a+'" class="'+(page===i?'on':'')+'" onclick="navigate('+i+')"><svg viewBox="0 0 24 24"><path d="'+paths[i]+'"/></svg></button>').join('');
@@ -139,7 +157,7 @@ async function copyText(v){if(!v)return note('请先输入问题');try{await nav
 
 $('q').oninput=sidebar;$('promptBox').onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}};
 $('importText').onchange=async e=>{let f=e.target.files[0],r=room;e.target.value='';if(!f)return;if(f.size>65536||!/[.](txt|md|csv)$/i.test(f.name))return note('请选择 64KB 以内的文本文件');let v=await f.text();if(room===r&&!page)$('promptBox').value+='\n'+f.name+'\n'+v};
-const bridge=window.chrome?.webview;
+const bridge=demoMode?offlineDemo():window.chrome?.webview;
 function toggleMem(i,v){if(v)disabled.delete(i);else disabled.add(i);persist()}
 function addMem(){let v=$('entry').value.trim();if(v){disabled.add(mem.length);mem.push(v);persist();draw()}}
 function forget(i){if(!confirm('删除这条记忆？'))return;mem.splice(i,1);disabled=new Set([...disabled].filter(x=>x!==i).map(x=>x>i?x-1:x));persist();draw()}
@@ -280,9 +298,28 @@ bridge?.addEventListener('message',({data})=>{
  if(tasks.findLast(v=>v.r===t.r)===t)order=[t.r,...order.filter(r=>r!==t.r)];
  keep();persist();if([0,1,4,5].includes(page)){let v=$('view'),y=v.scrollTop,bottom=v.scrollHeight-y-v.clientHeight<75;draw();v.scrollTop=!page&&bottom&&room===t.r?v.scrollHeight:y}
 });
-$('promptBox').oninput=()=>{stash();hint()};try{drafts=JSON.parse(localStorage.getItem('council.drafts')||'{}')}catch{}
-let prior=Number(localStorage.getItem('council.current'));if(order.includes(prior))room=prior;$('promptBox').value=drafts[room]||'';unread[room]=0;draw();$('view').scrollTop=$('view').scrollHeight;
+$('promptBox').oninput=()=>{stash();hint()};try{drafts=JSON.parse(storeUI.getItem('council.drafts')||'{}')}catch{}
+let prior=Number(storeUI.getItem('council.current'));if(order.includes(prior))room=prior;$('promptBox').value=drafts[room]||'';unread[room]=0;draw();$('view').scrollTop=$('view').scrollHeight;
 if(bridge&&typeof window.addEventListener==='function'){
  window.addEventListener('load',()=>{$('view').scrollTop=$('view').scrollHeight});
+}
+if(demoMode){
+ document.title='Council · 离线演示';
+ names[0]='新品发布会 · 离线演示';
+ for(const i of all){profile(i).model='演示';session[i]=true}
+ document.addEventListener('click',e=>{
+  if(e.target.closest('a[href^="http"]')){e.preventDefault();note('离线演示不打开官网')}
+ },true);
+ const example=()=>{
+  go(0,0);
+  if(promptBox.value.trim())return note('请先保存或清空当前草稿');
+  promptBox.value='@ChatGPT 做一个 30 秒的产品演示，怎么开场？';
+  send()
+ };
+ const replay=document.createElement('button');
+ replay.textContent='重播示例';
+ replay.onclick=example;
+ $('promptBox').previousElementSibling.append(replay);
+ example()
 }
 </script></html>
