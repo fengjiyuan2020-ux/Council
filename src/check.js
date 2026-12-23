@@ -1,3 +1,51 @@
+try{
+(()=>{
+ const expect=(x,msg)=>{if(!x)throw Error(msg)};
+ go(0,0);members();expect(!$('disband').hidden,'group disband');$('editor').close();
+ go(0,1);members();expect($('disband').hidden,'private disband');$('editor').close();
+ expect(route(1)==='web'&&$('routing').innerText.includes('切换 API'),'default web');
+ channels[1]={channel:'plan'};
+ const originalProbe=probe;let checkAction;probe=(id,action)=>{checkAction=[id,action]};
+ try{
+  profileEvent({id:1,type:'profile',action:'scan',info:{choices:['sample-a','sample-b'],levels:{'sample-a':['low','high'],'sample-b':['low']},state:'已授权'}});
+  members();expect($('routeModel').options.length===3,'model list');
+  $('routeModel').value='sample-a';$('routeModel').onchange();expect($('routeLevel').options.length===3,'level list');
+  $('routeLevel').value='high';$('routeLevel').onchange();$('routeModel').value='sample-b';$('routeModel').onchange();
+  expect($('routeLevel').options.length===2&&!inspector.level,'level reset');
+  $('routeLevel').value='low';$('routeLevel').onchange();$('form').requestSubmit();
+  expect(!$('editor').open&&profile(1).want==='sample-b'&&profile(1).effort==='low'&&checkAction.join()==='1,apply','save and apply');
+  const job=makeJob({r:1,t:'sample',answers:[]},{id:1},[]);
+  expect(job.model==='sample-b'&&job.effort==='low'&&labelModel(1).includes('待核对'),'request');
+  for(const id of [2,3,4]){
+   profileEvent({id,type:'profile',action:'scan',info:{choices:['fast','slow'],model:'fast',state:'官网可用'}});
+   go(0,id);members();expect($('routing').innerText.includes('切换 API'),'switch');expect($('routeModel').value===''&&$('routeModel').options.length===3,'web options');
+   $('routeModel').value='slow';$('routeModel').onchange();$('form').requestSubmit();
+   expect(profile(id).want==='slow'&&checkAction.join()===id+',apply'&&labelModel(id).includes('待核对'),'web selection')
+  }
+ }finally{probe=originalProbe}
+ go(0,5);members();expect(!$('disband').hidden,'project disband');$('editor').close();
+ go(0,0);$('collab').click();expect($('panel').open,'settings');$('mode').value='3';$('lead').value='1';$('panelForm').requestSubmit();
+ expect(space(0).mode===3,'mode');
+ go(1);editTask();$('instruction').value='离线验收';$('panelForm').requestSubmit();
+ expect(tasks[0].tracked&&$('view').innerText.includes('离线验收'),'task');
+ go(2);expect($('view').innerText.includes('项目目录'),'workspace');
+ go(3);knowledgeEdit(-1,5,'离线','示例文本');$('usekb').checked=true;$('panelForm').requestSubmit();
+ expect(matchesFor(5,'示例').length===1&&!matchesFor(6,'示例').length,'scope');
+ go(4);expect($('view').innerText.includes('暂无成果'),'outputs');
+ for(let i=0;i<500;i++)tasks.push({r:0,t:'test '+i,answers:[{id:2,text:'answer'}]});
+ go(0,0);expect(document.querySelectorAll('article.me').length===30,'history');
+ const clickMenu=el=>el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:innerWidth-2,clientY:innerHeight-2}));
+ clickMenu(document.querySelector('.bubble'));
+ const menu=$('msgMenu'),item=label=>[...menu.children].find(b=>b.textContent===label);
+ expect(!menu.hidden&&menu.getBoundingClientRect().right<=innerWidth&&menu.getBoundingClientRect().bottom<=innerHeight,'position');
+ expect(item('复制')&&item('保存文本')&&item('保存为成果')&&item('存入知识库'),'actions');
+ item('保存为成果').click();expect(tasks.some(t=>t.answers.some(a=>a.saved)),'saved');
+ clickMenu(document.querySelector('.bubble'));item('存入知识库').click();expect($('kbtext').value==='answer','knowledge');$('panel').close();
+ clickMenu(document.querySelector('article.me p'));expect(item('设为任务'),'task action');dismissMenu();
+ earlier();expect(document.querySelectorAll('article.me').length===60,'earlier');
+ const samples=[];for(let i=0;i<9;i++){go(0,1);let n=performance.now();go(0,0);void document.body.offsetHeight;samples.push(performance.now()-n)}window.switchMs=samples.sort((a,b)=>a-b)[4];
+ go(5);
+})();
 history.replaceState(null,'','/');(()=>{
 document.body.innerHTML='<textarea></textarea><button aria-label="发送">发送</button><div></div>';
 const box=document.querySelector('textarea'),answer=document.querySelector('div');
@@ -29,8 +77,8 @@ return (()=>{const inspect=((id,host,desired,probe)=>{
  const msg=get('textarea,[contenteditable=true]').at(-1);
  const login=clickable.some(e=>/^(登录|注册登录|Log in|Sign in)$/i.test(label(e)));
  const out={state:login?'待登录':msg?'官网可用':'检查登录',model:'',choices:[],quota:''};
- const candidates=get('[role=progressbar],meter,[data-testid*="quota"],[aria-label*="剩余"],[aria-label*="remaining"],[class*="quota"],[class*="usage-limit"]').filter(e=>!e.closest('article,[class*="markdown"],[data-testid="receive_message"],[class*="conversation-list"]'));
- out.quota=candidates.map(e=>[label(e),e.getAttribute('aria-valuetext')||''].join(' ').trim()).filter(t=>t.length<95&&/(额度|积分|限额|用量|余额|剩余|credits|remaining|usage limit)/i.test(t)&&/\d/.test(t)&&!/(长度|context|窗口|本轮)/i.test(t)).slice(0,3).join(' · ');
+ const candidates=get('[role=progressbar],meter,[data-testid*="quota"],[aria-label*="剩余"],[aria-label*="remaining"],[class*="quota"],[class*="usage-limit"],[class*="remaining"],[data-testid*="remaining"],[class*="credit-balance"],[aria-label*="限额"]').filter(e=>!e.closest('article,[class*="markdown"],[data-testid="receive_message"],[class*="conversation-list"],[data-testid="send_message"],[class*="message-bubble"],[contenteditable=true]'));
+ out.quota=candidates.map(e=>[label(e),e.getAttribute('aria-valuetext')||''].join(' ').trim()).filter(t=>t.length<95&&/(额度|积分|限额|用量|余额|剩余|credits|remaining|usage limit)/i.test(t)&&/\d/.test(t)&&!/(长度|context|窗口|本轮|本次|消耗|上传)/i.test(t)).slice(0,3).join(' · ');
  if(!msg||login)return out;
  let trigger,mode='';
  const ds=()=>get('button,[role=button],span,div').filter(e=>!e.closest('aside,nav')&&e.innerText.trim()==='深度思考').at(-1);
@@ -81,3 +129,5 @@ return true})()
 
 
 
+
+}catch(e){String(e)+e.stack}

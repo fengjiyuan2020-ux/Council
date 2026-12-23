@@ -82,7 +82,7 @@ partial class Probe{
  var text=new StringBuilder();
  foreach(string l in data.Split('\n')){if(!l.StartsWith("data:"))continue;string s=l.Substring(5).Trim();if(s=="[DONE]")break;var e=Parse(s);string t=(string)e["type"];
  if(t=="response.output_text.delta")text.Append((string)e["delta"]);
- if(t=="response.completed"){Require(text.Length>0);return text.ToString().Trim();}
+ if(t=="response.completed"){Receipt(e);Require(text.Length>0);return text.ToString().Trim();}
  if((t=="response.failed"||t=="error")&&s.Contains("usage_limit")){LastError="套餐或应用限额已到，请查看 ChatGPT 用量";Usage="已达限制";}Require(t!="response.failed"&&t!="response.incomplete"&&t!="error");}
  throw new InvalidDataException();}
  static bool Granted(string scope){return scope.Split(' ').Contains(Scope);}
@@ -139,7 +139,7 @@ partial class Probe{
  static int Main(string[] args){
  Console.OutputEncoding=Encoding.UTF8;ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
  bool interactive=args.Length==0;
- try{if(args.Contains("--selftest")){Offline();CheckCollections();SignedTest();Require(HasPermission(Parse("{\"scope\":[\"chatgpt.tokens.use.direct\"]}"))&&!HasPermission(Parse("{\"scope\":[\"openid\"]}"))&&HasPermission(new Obj{{"scope","openid "+Scope}}));Console.WriteLine("SCOPE PASS");
+ try{if(args.Contains("--selftest")){Offline();TestCatalog();CheckCollections();SignedTest();Require(HasPermission(Parse("{\"scope\":[\"chatgpt.tokens.use.direct\"]}"))&&!HasPermission(Parse("{\"scope\":[\"openid\"]}"))&&HasPermission(new Obj{{"scope","openid "+Scope}}));Console.WriteLine("SCOPE PASS");
  Require(Hash("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")=="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
  Require(!Granted("openid profile")&&Granted("openid "+Scope));string s="data: {\"type\":\"response.output_text.delta\",\"delta\":\"OK\"}\n";
  bool blocked=false;try{Reply(s);}catch(InvalidDataException){blocked=true;}Require(blocked&&Reply(s+"data: {\"type\":\"response.completed\"}")=="OK");Console.WriteLine("OFFLINE PASS");return 0;}

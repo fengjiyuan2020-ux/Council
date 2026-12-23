@@ -27,7 +27,7 @@ partial class Probe {
  var d=Parse(Encoding.UTF8.GetString(Unseal(File.ReadAllBytes(Cache))));
  client=Field(d,"client");refresh=d["refresh"] as string;until=new DateTime(Convert.ToInt64(d["ticks"]),DateTimeKind.Utc);access=Field(d,"access");
  }
- public static void Forget(){access=refresh=client=null;Choices=new string[0];Current=Usage="";if(File.Exists(Cache))File.Delete(Cache);}
+ public static void Forget(){access=refresh=client=null;Choices=new string[0];Levels.Clear();Labels.Clear();Current=Usage="";if(File.Exists(Cache))File.Delete(Cache);}
  static void Accept(Obj d,string id){
  if(d.ContainsKey("scope"))Require(HasPermission(d));
  var token=Field(d,"access_token");
@@ -46,22 +46,21 @@ partial class Probe {
  }}
  if(access==null){if(!interactive)throw new InvalidOperationException("请先连接 ChatGPT");Login();}
  }
- public static string RunJob(string action,string model,string prompt){
- LastError="";
+ public static string RunJob(string action,string model,string prompt,bool background=false,string effort=null){
+ LastError="";Usage="";Current=Confirmed=ActualLevel=RequestedLevel="";
  if(action=="forget"){Forget();return "";}
- Ready(action=="send"||action=="connect");
- if(Choices.Length==0||action!="send"){
- Choices=Models(Parse(Send(Api+"/models",null,access)));Require(Choices.Length>0);}
- if(!String.IsNullOrEmpty(model)&&!Choices.Contains(model)&&action=="send")throw new InvalidOperationException("已选模型不可用，请刷新模型列表");
- Current=Choices.Contains(model)?model:Choices.FirstOrDefault(m=>m.Contains("mini"))??Choices[0];
+ Ready(!background&&(action=="send"||action=="connect"));
+ if(Choices.Length==0||action!="send"||!String.IsNullOrEmpty(model))Catalog(Parse(Send(Api+"/models",null,access)));
+ if(action=="apply"||action=="send")SelectRequest(model,effort);
  if(action!="send")return "";
- var payload=new JavaScriptSerializer().Serialize(new{model=Current,input=new[]{new{role="user",content=prompt}},store=false,stream=true});
+ var payload=Payload(prompt);
  return Reply(Send(Api+"/responses",new StringContent(payload,Encoding.UTF8,"application/json"),access));
  }
  static void Status(HttpResponseMessage r,string url,string data){
  if(r.IsSuccessStatusCode)return;
  if((int)r.StatusCode==401){until=DateTime.MinValue;if(access!=null)Save();LastError="授权失效，下次将尝试续期。未自动重发";}
  else if(data.Contains("invalid_grant")&&url.StartsWith(Auth+"/")){Forget();LastError="授权已过期，请重新连接";}
+ else if((int)r.StatusCode==400&&(data.Contains("reasoning")||data.Contains("model")))LastError="平台拒绝了模型或推理强度，未改用其他配置";
  else if((int)r.StatusCode==429){LastError="请求受限，请检查套餐用量或稍后再试";}
  else LastError="请求未完成 HTTP "+(int)r.StatusCode+"，未自动重发";
  throw new InvalidDataException();
