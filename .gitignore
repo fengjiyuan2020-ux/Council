@@ -1,0 +1,16 @@
+*.dll
+*.exe
+*.zip
+*.log
+*.bin
+*.pfx
+*.pem
+*.key
+.env*
+.vs/
+node_modules/
+CouncilDesktop/
+Profile/
+*.WebView2/
+bin/
+obj/
